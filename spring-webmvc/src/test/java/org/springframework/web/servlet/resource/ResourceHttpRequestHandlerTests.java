@@ -39,6 +39,8 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.test.MockHttpServletRequest;
 import org.springframework.mock.web.test.MockHttpServletResponse;
 import org.springframework.mock.web.test.MockServletContext;
+import org.springframework.util.DigestUtils;
+import org.springframework.util.FileCopyUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.accept.ContentNegotiationManager;
@@ -330,6 +332,12 @@ public class ResourceHttpRequestHandlerTests {
 		testInvalidPath("../testsecret/secret.txt", handler);
 		testInvalidPath("test/../../testsecret/secret.txt", handler);
 		testInvalidPath(":/../../testsecret/secret.txt", handler);
+		testInvalidPath("web-inf/web.xml", handler);
+		testInvalidPath("WeB-InF/web.xml", handler);
+		testInvalidPath("meta-inf/MANIFEST.MF", handler);
+		testInvalidPath("MeTa-InF/MANIFEST.MF", handler);
+		testInvalidPath("%77eb-inf/web.xml", handler);
+		testInvalidPath("%6Deta-inf/MANIFEST.MF", handler);
 
 		Resource location = new UrlResource(getClass().getResource("./test/"));
 		this.handler.setLocations(Collections.singletonList(location));
@@ -344,6 +352,38 @@ public class ResourceHttpRequestHandlerTests {
 		testInvalidPath("/%2E%2E/testsecret/secret.txt", handler);
 		testInvalidPath("/%2E%2E/testsecret/secret.txt", handler);
 		testInvalidPath("%2F%2F%2E%2E%2F%2F%2E%2E" + secretPath, handler);
+	}
+
+	@Test
+	public void invalidPathWithProtectedDirectoryInDifferentCase() throws Exception {
+		Resource location = new ClassPathResource("test/", getClass());
+		this.handler.setLocations(Collections.singletonList(location));
+
+		testResolvePathWithTraversal(location, "web-inf/secret.txt");
+
+		assertTrue(this.handler.isInvalidPath("web-inf/web.xml"));
+		assertTrue(this.handler.isInvalidPath("WeB-InF/web.xml"));
+		assertTrue(this.handler.isInvalidPath("meta-inf/MANIFEST.MF"));
+		assertTrue(this.handler.isInvalidPath("MeTa-InF/MANIFEST.MF"));
+	}
+
+	@Test
+	public void getVersionedResourceIgnoresProtectedPathAfterVersionRemoved() throws Exception {
+		Resource secret = new ClassPathResource("test/web-inf/secret.txt", getClass());
+		String hash = DigestUtils.md5DigestAsHex(FileCopyUtils.copyToByteArray(secret.getInputStream()));
+
+		VersionResourceResolver versionResolver = new VersionResourceResolver().addContentVersionStrategy("/**");
+		this.handler.setResourceResolvers(Arrays.asList(versionResolver, new PathResourceResolver()));
+		this.handler.afterPropertiesSet();
+
+		// the request path itself is valid, but removing every occurrence
+		// of the version would yield "web-inf/secret.txt"
+		String requestPath = "web-" + hash + "-inf/secret-" + hash + ".txt";
+		this.request.setAttribute(HandlerMapping.PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE, requestPath);
+		this.handler.handleRequest(this.request, this.response);
+
+		assertEquals(HttpStatus.NOT_FOUND.value(), this.response.getStatus());
+		assertEquals("", this.response.getContentAsString());
 	}
 
 	private void testInvalidPath(String requestPath, ResourceHttpRequestHandler handler) throws Exception {

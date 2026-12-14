@@ -61,6 +61,27 @@ public class ContentBasedVersionStrategyTests {
 	}
 
 	@Test
+	public void removeVersionOnlyOnce() throws Exception {
+		String hash = "sha";
+		String file = "font-awesome/css%s%s/font-awesome.min%s%s.css";
+
+		assertEquals(String.format(file, "-", hash, "", ""),
+				this.versionStrategy.removeVersion(String.format(file, "-", hash, "-", hash), hash));
+	}
+
+	@Test
+	public void removeVersionDoesNotCreateProtectedOrTraversalPath() throws Exception {
+		String hash = "sha";
+
+		// removing every occurrence of the version would yield "WEB-INF/web.xml"
+		assertEquals(hash, this.versionStrategy.extractVersion("WEB-sha-INF/web-sha.xml"));
+		assertEquals("WEB-sha-INF/web.xml", this.versionStrategy.removeVersion("WEB-sha-INF/web-sha.xml", hash));
+		// removing every occurrence of the version would yield "../secret.txt"
+		assertEquals(hash, this.versionStrategy.extractVersion(".-sha./secret-sha.txt"));
+		assertEquals(".-sha./secret.txt", this.versionStrategy.removeVersion(".-sha./secret-sha.txt", hash));
+	}
+
+	@Test
 	public void getResourceVersion() throws Exception {
 		Resource expected = new ClassPathResource("test/bar.css", getClass());
 		String hash = DigestUtils.md5DigestAsHex(FileCopyUtils.copyToByteArray(expected.getInputStream()));
