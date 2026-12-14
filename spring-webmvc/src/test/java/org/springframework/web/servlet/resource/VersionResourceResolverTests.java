@@ -220,7 +220,8 @@ public class VersionResourceResolverTests {
 		Resource expected = new ClassPathResource("testsecret/secret.txt", getClass());
 		this.resolver.setStrategyMap(Collections.singletonMap("/**", this.versionStrategy));
 
-		for (String file : new String[] {"file:/etc/passwd", "/url:/etc/passwd", "//file:/etc/passwd"}) {
+		for (String file : new String[] {"file:/etc/passwd", "/url:/etc/passwd", "//file:/etc/passwd",
+				"file:etc/passwd", "/url:etc/passwd", "classpath:testsecret/secret.txt"}) {
 			reset(this.chain, this.versionStrategy);
 			given(this.chain.resolveResource(null, versionFile, this.locations)).willReturn(null);
 			given(this.chain.resolveResource(null, file, this.locations)).willReturn(expected);
